@@ -1,3 +1,4 @@
+import math
 from dataclasses import field
 
 import flet as ft
@@ -27,21 +28,51 @@ class ExtraActionButton(CalcButton):
 
 
 @ft.control
+class ScientificButton(CalcButton):
+    # 科学計算ボタン(濃いめのグレー)
+    bgcolor: ft.Colors = ft.Colors.WHITE_12
+    color: ft.Colors = ft.Colors.WHITE
+
+
+# 科学計算ボタンの並び(左側に2列×5行 = 10個。基本キーパッドの5行と高さが揃う)
+SCIENTIFIC_ROWS = [
+    ["x²", "√x"],
+    ["1/x", "x!"],
+    ["sin", "cos"],
+    ["tan", "ln"],
+    ["log", "π"],
+]
+SCIENTIFIC_KEYS = tuple(key for row in SCIENTIFIC_ROWS for key in row)
+
+
+@ft.control
 class CalculatorApp(ft.Container):
     def init(self):
         self.reset()
-        self.width = 350
+        self.width = 520
         self.bgcolor = ft.Colors.BLACK
         self.border_radius = ft.BorderRadius.all(20)
         self.padding = 20
         self.result = ft.Text(value="0", color=ft.Colors.WHITE, size=20)
 
-        self.content = ft.Column(
+        # 左側: 科学計算ボタン
+        scientific_keypad = ft.Column(
+            expand=2,
             controls=[
                 ft.Row(
-                    controls=[self.result],
-                    alignment=ft.MainAxisAlignment.END,
-                ),
+                    controls=[
+                        ScientificButton(content=key, on_click=self.button_clicked)
+                        for key in row
+                    ]
+                )
+                for row in SCIENTIFIC_ROWS
+            ],
+        )
+
+        # 右側: 元の基本キーパッド
+        basic_keypad = ft.Column(
+            expand=4,
+            controls=[
                 ft.Row(
                     controls=[
                         ExtraActionButton(content="AC", on_click=self.button_clicked),
@@ -83,6 +114,17 @@ class CalculatorApp(ft.Container):
                         ActionButton(content="=", on_click=self.button_clicked),
                     ]
                 ),
+            ],
+        )
+
+        self.content = ft.Column(
+            controls=[
+                ft.Row(
+                    controls=[self.result],
+                    alignment=ft.MainAxisAlignment.END,
+                ),
+                # 科学計算(左) + 基本(右) を横に並べる
+                ft.Row(controls=[scientific_keypad, basic_keypad]),
             ]
         )
 
@@ -111,6 +153,12 @@ class CalculatorApp(ft.Container):
                 self.operand1 = float(self.result.value)
             self.new_operand = True
 
+        elif data in SCIENTIFIC_KEYS:
+            # 表示中の数値に対して即座に関数を適用する
+            self.result.value = self.scientific(data, float(self.result.value))
+            # 途中の演算(operator/operand1)は保持したまま、次の数字入力は新しい数として扱う
+            self.new_operand = True
+
         elif data in ("="):
             self.result.value = self.calculate(
                 self.operand1, float(self.result.value), self.operator
@@ -137,6 +185,48 @@ class CalculatorApp(ft.Container):
             return int(num)
         else:
             return num
+
+    def scientific(self, func, x):
+        """科学計算関数。三角関数はラジアン。計算できない場合は "Error" を返す。"""
+        try:
+            if func == "x²":
+                value = x**2
+            elif func == "√x":
+                if x < 0:
+                    return "Error"
+                value = math.sqrt(x)
+            elif func == "1/x":
+                if x == 0:
+                    return "Error"
+                value = 1 / x
+            elif func == "x!":
+                # 階乗は0以上の整数のみ(170!を超えるとfloatに収まらない)
+                if x < 0 or x % 1 != 0 or x > 170:
+                    return "Error"
+                value = math.factorial(int(x))
+            elif func == "sin":
+                value = math.sin(x)
+            elif func == "cos":
+                value = math.cos(x)
+            elif func == "tan":
+                value = math.tan(x)
+            elif func == "ln":
+                if x <= 0:
+                    return "Error"
+                value = math.log(x)
+            elif func == "log":
+                if x <= 0:
+                    return "Error"
+                value = math.log10(x)
+            elif func == "π":
+                value = math.pi
+            else:
+                return self.result.value
+        except (ValueError, OverflowError):
+            return "Error"
+
+        # sin(π) = 1.2e-16 のような浮動小数点誤差を丸める
+        return self.format_number(round(value, 10))
 
     def calculate(self, operand1, operand2, operator):
         if operator == "+":
