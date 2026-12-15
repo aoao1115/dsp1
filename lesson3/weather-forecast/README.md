@@ -1,5 +1,12 @@
 # WeatherForecast app
 
+## Features
+
+- Fetches the regional list from the Japan Meteorological Agency (JMA).
+- Lets you expand a region and select a forecast area.
+- Displays the selected area's daily weather and precipitation probability.
+- Loads matching SVG weather icons from JMA's `bosai/forecast/img/` endpoint.
+
 ## Run the app
 
 ### uv
